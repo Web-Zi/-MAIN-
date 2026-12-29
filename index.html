@@ -12,6 +12,8 @@
   <!-- Firebase SDKs -->
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-functions-compat.js"></script>
   
   <script>
     tailwind.config = {
@@ -31,6 +33,20 @@
   </script>
 </head>
 <body class="bg-gray-100 dark:bg-gray-900 text-gray-800 dark:text-gray-100 min-h-screen pb-12">
+  <section id="loginGate" class="fixed inset-0 z-50 flex items-center justify-center bg-gray-100 p-4 dark:bg-gray-950">
+    <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl dark:bg-gray-800">
+      <h1 class="mb-2 text-2xl font-bold text-salma">دخول الإدارة</h1>
+      <p class="mb-5 text-sm text-gray-500">سجّل الدخول بحساب الإدارة المعتمد.</p>
+      <label class="mb-1 block text-sm font-bold" for="managementEmail">البريد الإلكتروني</label>
+      <input id="managementEmail" type="email" autocomplete="username" class="mb-3 w-full rounded-lg border p-3 text-black">
+      <label class="mb-1 block text-sm font-bold" for="managementPassword">كلمة المرور</label>
+      <input id="managementPassword" type="password" autocomplete="current-password" class="mb-4 w-full rounded-lg border p-3 text-black">
+      <button id="managementLoginBtn" onclick="loginManagement()" class="w-full rounded-lg bg-salma p-3 font-bold text-white">تسجيل الدخول</button>
+      <p id="loginMessage" class="mt-3 text-sm text-red-600"></p>
+    </div>
+  </section>
+  <div id="appShell" class="hidden">
+
 
   <!-- Admin Header -->
   <header class="bg-salma text-white p-4 shadow-lg sticky top-0 z-40">
@@ -44,7 +60,7 @@
           <p class="text-xs text-salma-gold">لوحة تحكم الإدارة ومتابعة تقارير الفروع</p>
         </div>
       </div>
-      <button onclick="toggleDarkMode()" id="darkModeBtn" class="p-2 bg-salma-dark rounded-lg">🌙</button>
+      <div class="flex items-center gap-2"><span id="managementIdentity" class="hidden text-xs"></span><button onclick="logoutManagement()" id="logoutManagementBtn" class="hidden rounded-lg bg-red-700 px-3 py-2 text-sm font-bold">خروج</button><button onclick="toggleDarkMode()" id="darkModeBtn" class="p-2 bg-salma-dark rounded-lg">🌙</button></div>
     </div>
   </header>
 
@@ -69,17 +85,51 @@
       </div>
     </div>
 
-    <!-- Filter Tabs (Shows checked vs unchecked reports) -->
-    <div class="bg-white dark:bg-gray-800 p-2 rounded-xl shadow-sm flex gap-2">
-      <button onclick="setFilter('ALL')" id="filterBtnALL" class="flex-1 py-2 text-xs font-bold rounded-lg transition bg-salma text-white shadow">
-        عرض الكل <span id="countALL" class="text-[10px] bg-white/20 px-1.5 py-0.5 rounded-full mr-1">(0)</span>
-      </button>
-      <button onclick="setFilter('NEW')" id="filterBtnNEW" class="flex-1 py-2 text-xs font-bold rounded-lg transition text-amber-600 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100">
-        جديد ⏳ (غير مراجع) <span id="countNEW" class="text-[10px] bg-amber-200 dark:bg-amber-900 px-1.5 py-0.5 rounded-full mr-1">(0)</span>
-      </button>
-      <button onclick="setFilter('REVIEWED')" id="filterBtnREVIEWED" class="flex-1 py-2 text-xs font-bold rounded-lg transition text-green-600 bg-green-50 dark:bg-green-950/40 hover:bg-green-100">
-        مراجَع ✓ <span id="countREVIEWED" class="text-[10px] bg-green-200 dark:bg-green-900 px-1.5 py-0.5 rounded-full mr-1">(0)</span>
-      </button>
+    <section class="grid grid-cols-2 gap-3 md:grid-cols-5">
+      <div class="rounded-xl bg-white p-4 shadow dark:bg-gray-800"><small>الفروع</small><strong id="dashBranches" class="block text-2xl">0</strong></div>
+      <div class="rounded-xl bg-white p-4 shadow dark:bg-gray-800"><small>تقارير جديدة</small><strong id="dashNew" class="block text-2xl">0</strong></div>
+      <div class="rounded-xl bg-white p-4 shadow dark:bg-gray-800"><small>قيد المراجعة</small><strong id="dashPending" class="block text-2xl">0</strong></div>
+      <div class="rounded-xl bg-white p-4 shadow dark:bg-gray-800"><small>معتمدة</small><strong id="dashApproved" class="block text-2xl">0</strong></div>
+      <div class="rounded-xl bg-white p-4 shadow dark:bg-gray-800"><small>مرفوضة</small><strong id="dashRejected" class="block text-2xl">0</strong></div>
+    </section>
+
+    <section class="rounded-2xl bg-white p-4 shadow dark:bg-gray-800">
+      <h2 class="mb-3 text-lg font-bold text-salma">إدارة الفروع</h2>
+      <div class="grid gap-3 md:grid-cols-5">
+        <input id="branchName" placeholder="اسم الفرع" class="rounded-lg border p-2 text-black">
+        <input id="branchManager" placeholder="اسم المدير" class="rounded-lg border p-2 text-black">
+        <input id="branchPhone" placeholder="هاتف الفرع" class="rounded-lg border p-2 text-black">
+        <input id="branchEmail" type="email" placeholder="بريد دخول الفرع" class="rounded-lg border p-2 text-black">
+        <input id="branchPassword" type="password" placeholder="كلمة مرور (8 أحرف+)" class="rounded-lg border p-2 text-black">
+      </div>
+      <button onclick="createBranch()" class="mt-3 rounded-lg bg-green-700 px-4 py-2 font-bold text-white">إنشاء فرع وحساب</button>
+      <p id="branchMessage" class="mt-2 text-sm"></p>
+      <div id="branchesGrid" class="mt-4 grid gap-3 md:grid-cols-2"></div>
+    </section>
+
+    <section class="rounded-2xl bg-white p-4 shadow dark:bg-gray-800">
+      <h2 class="mb-3 text-lg font-bold text-salma">إعادة تعيين PIN الفرع</h2>
+      <div class="grid gap-3 md:grid-cols-3">
+        <select id="pinBranchSelect" class="rounded-lg border p-2 text-black"><option value="">اختر الفرع</option></select>
+        <select id="pinResetType" class="rounded-lg border p-2 text-black">
+          <option value="recipient">PIN المستلم</option><option value="disburser">PIN المسلم</option><option value="settings">PIN الإعدادات</option>
+        </select>
+        <button onclick="resetBranchPin()" class="rounded-lg bg-salma px-4 py-2 font-bold text-white">إعادة للقيمة الافتراضية</button>
+      </div>
+      <p id="pinResetMessage" class="mt-2 text-sm"></p>
+    </section>
+
+    <section class="rounded-2xl bg-white p-4 shadow dark:bg-gray-800">
+      <div class="mb-3 flex items-center justify-between"><h2 class="text-lg font-bold text-salma">سجل تغييرات الأمان</h2><button onclick="loadAudit()" class="rounded-lg border px-3 py-2">تحديث</button></div>
+      <div id="auditList" class="grid gap-2 md:grid-cols-2">جاري التحميل...</div>
+    </section>
+
+    <div class="grid grid-cols-2 gap-2 rounded-xl bg-white p-2 shadow-sm md:grid-cols-5 dark:bg-gray-800">
+      <button onclick="setFilter('ALL')" id="filterBtnALL" class="rounded-lg bg-salma py-2 text-xs font-bold text-white">الكل <span id="countALL">(0)</span></button>
+      <button onclick="setFilter('NEW')" id="filterBtnNEW" class="rounded-lg bg-amber-100 py-2 text-xs font-bold text-amber-700">جديد <span id="countNEW">(0)</span></button>
+      <button onclick="setFilter('PENDING')" id="filterBtnPENDING" class="rounded-lg bg-orange-100 py-2 text-xs font-bold text-orange-700">قيد المراجعة <span id="countPENDING">(0)</span></button>
+      <button onclick="setFilter('APPROVED')" id="filterBtnAPPROVED" class="rounded-lg bg-green-100 py-2 text-xs font-bold text-green-700">معتمد <span id="countAPPROVED">(0)</span></button>
+      <button onclick="setFilter('REJECTED')" id="filterBtnREJECTED" class="rounded-lg bg-red-100 py-2 text-xs font-bold text-red-700">مرفوض <span id="countREJECTED">(0)</span></button>
     </div>
 
     <!-- Selection Bar (Only visible when multi-selection mode is active) -->
@@ -101,6 +151,8 @@
       <!-- Dynamic Report Cards -->
     </div>
   </main>
+
+  </div>
 
   <!-- Report Details Modal -->
   <div id="reportModal" class="hidden fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
@@ -158,6 +210,11 @@
 
     firebase.initializeApp(firebaseConfig);
     const db = firebase.firestore();
+    const auth = firebase.auth();
+    const functions = firebase.functions();
+    let currentUser = null;
+    let branchesCache = [];
+    let reportsUnsubscribe = null;
 
     let reportsList = [];
     let currentFilter = 'ALL';
@@ -173,7 +230,8 @@
 
     // Fetch reports in real-time
     function loadReports() {
-      db.collection("reports").orderBy("createdAt", "desc").onSnapshot(snapshot => {
+      if (reportsUnsubscribe) reportsUnsubscribe();
+      reportsUnsubscribe = db.collection("reports").orderBy("createdAt", "desc").onSnapshot(snapshot => {
         reportsList = [];
         snapshot.forEach(doc => {
           reportsList.push({ id: doc.id, ...doc.data() });
@@ -186,28 +244,32 @@
       });
     }
 
+    function reportStatus(report) {
+      if (report.status) return report.status;
+      return report.reviewed ? "approved" : "new";
+    }
+
     function setFilter(filterType) {
       currentFilter = filterType;
-      
-      const allBtn = document.getElementById('filterBtnALL');
-      const newBtn = document.getElementById('filterBtnNEW');
-      const revBtn = document.getElementById('filterBtnREVIEWED');
-
-      allBtn.className = filterType === 'ALL' ? 'flex-1 py-2 text-xs font-bold rounded-lg transition bg-salma text-white shadow' : 'flex-1 py-2 text-xs font-bold rounded-lg transition text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700';
-      newBtn.className = filterType === 'NEW' ? 'flex-1 py-2 text-xs font-bold rounded-lg transition bg-amber-500 text-white shadow' : 'flex-1 py-2 text-xs font-bold rounded-lg transition text-amber-600 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100';
-      revBtn.className = filterType === 'REVIEWED' ? 'flex-1 py-2 text-xs font-bold rounded-lg transition bg-green-600 text-white shadow' : 'flex-1 py-2 text-xs font-bold rounded-lg transition text-green-600 bg-green-50 dark:bg-green-950/40 hover:bg-green-100';
-
+      document.querySelectorAll("[id^='filterBtn']").forEach(button => {
+        button.classList.remove("ring-2", "ring-salma", "font-black");
+      });
+      document.getElementById("filterBtn" + filterType)?.classList.add("ring-2", "ring-salma", "font-black");
       renderReportsGrid();
     }
 
     function updateFilterCounts() {
-      const total = reportsList.length;
-      const newCount = reportsList.filter(r => !r.reviewed).length;
-      const reviewedCount = reportsList.filter(r => r.reviewed).length;
-
-      document.getElementById('countALL').innerText = `(${total})`;
-      document.getElementById('countNEW').innerText = `(${newCount})`;
-      document.getElementById('countREVIEWED').innerText = `(${reviewedCount})`;
+      const count = status => reportsList.filter(r => reportStatus(r) === status).length;
+      document.getElementById("countALL").innerText = "(" + reportsList.length + ")";
+      document.getElementById("countNEW").innerText = "(" + count("new") + ")";
+      document.getElementById("countPENDING").innerText = "(" + count("pending") + ")";
+      document.getElementById("countAPPROVED").innerText = "(" + count("approved") + ")";
+      document.getElementById("countREJECTED").innerText = "(" + count("rejected") + ")";
+      document.getElementById("dashBranches").innerText = branchesCache.length;
+      document.getElementById("dashNew").innerText = count("new");
+      document.getElementById("dashPending").innerText = count("pending");
+      document.getElementById("dashApproved").innerText = count("approved");
+      document.getElementById("dashRejected").innerText = count("rejected");
     }
 
     // Toggle multi-select delete mode
@@ -242,12 +304,8 @@
     }
 
     function getFilteredReports() {
-      if (currentFilter === 'NEW') {
-        return reportsList.filter(r => !r.reviewed);
-      } else if (currentFilter === 'REVIEWED') {
-        return reportsList.filter(r => r.reviewed);
-      }
-      return reportsList;
+      if (currentFilter === "ALL") return reportsList;
+      return reportsList.filter(report => reportStatus(report).toUpperCase() === currentFilter);
     }
 
     function toggleSelectAll(checked) {
@@ -266,60 +324,83 @@
       document.getElementById('selectAllCheckbox').checked = visible.length > 0 && selectedReportIds.size === visible.length;
     }
 
-    function renderReportsGrid() {
-      const grid = document.getElementById('reportsGrid');
-      grid.innerHTML = '';
-
-      const filtered = getFilteredReports();
-
-      if (filtered.length === 0) {
-        grid.innerHTML = `<div class="col-span-full text-center py-12 text-gray-400 font-bold">لا توجد تقارير في هذا القسم</div>`;
-        return;
+    const statusText = {new:"جديد ⏳",pending:"قيد المراجعة",approved:"معتمد ✓",rejected:"مرفوض"};
+    async function setReportStatus(id, status) {
+      const report = reportsList.find(item => item.id === id);
+      if (!report) return;
+      let rejectionReason = null;
+      if (status === "rejected") {
+        rejectionReason = prompt("اكتب سبب رفض التقرير:");
+        if (!rejectionReason || !rejectionReason.trim()) return;
+        rejectionReason = rejectionReason.trim();
       }
-
-      filtered.forEach(report => {
-        const isChecked = selectedReportIds.has(report.id);
-        const card = document.createElement('div');
-        card.className = `bg-white dark:bg-gray-800 p-5 rounded-2xl shadow-md border transition relative ${report.reviewed ? 'border-green-500/30' : 'border-amber-500/50'}`;
-
-        card.innerHTML = `
-          <div class="flex justify-between items-start mb-3">
-            <div class="flex items-center gap-3">
-              ${isSelectionMode ? `
-                <input type="checkbox" onchange="toggleSelectReport('${report.id}', this.checked)" ${isChecked ? 'checked' : ''} class="w-5 h-5 accent-red-600 rounded cursor-pointer">
-              ` : ''}
-              <div>
-                <h3 class="font-bold text-gray-900 dark:text-white">${report.branchName || 'فرع غير مسمى'}</h3>
-                <p class="text-xs text-gray-400">📅 ${report.date || '-'} | 🕒 ${report.time || '-'}</p>
-              </div>
-            </div>
-            <span class="text-xs px-2.5 py-1 rounded-full font-bold ${report.reviewed ? 'bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'}">
-              ${report.reviewed ? 'مراجَع ✓' : 'جديد ⏳'}
-            </span>
-          </div>
-
-          <p class="text-xs text-gray-500 dark:text-gray-400 mb-4">📞 هاتف الفرع: ${report.branchPhone || '-'}</p>
-
-          <div class="flex gap-2">
-            <button onclick="viewReportDetails('${report.id}')" class="flex-1 bg-salma text-white py-2 rounded-xl text-xs font-bold hover:bg-salma-dark transition">
-              🔍 عرض التقرير
-            </button>
-            <button onclick="toggleReviewedStatus('${report.id}', ${!report.reviewed})" class="px-3 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-xl text-xs font-bold hover:bg-gray-200 transition">
-              ${report.reviewed ? 'إلغاء المراجعة' : 'تحديد كمراجع'}
-            </button>
-          </div>
-        `;
-        grid.appendChild(card);
-      });
+      if (!confirm("تأكيد تغيير حالة التقرير إلى " + statusText[status] + "؟")) return;
+      try {
+        await db.collection("reports").doc(id).update({
+          status, reviewed: status === "approved", reviewedBy: currentUser?.email || currentUser?.uid || null,
+          reviewedAt: firebase.firestore.FieldValue.serverTimestamp(), rejectionReason
+        });
+      } catch (error) { alert("تعذر تحديث الحالة: " + error.message); }
     }
 
-    async function toggleReviewedStatus(id, newStatus) {
-      try {
-        await db.collection("reports").doc(id).update({ reviewed: newStatus });
-      } catch (err) {
-        console.error(err);
-        alert('تعذر تحديث حالة التقرير');
+    function renderReportsGrid() {
+      const grid = document.getElementById("reportsGrid");
+      grid.innerHTML = "";
+      const filtered = getFilteredReports();
+      if (!filtered.length) {
+        grid.innerHTML = '<div class="col-span-full py-12 text-center font-bold text-gray-400">لا توجد تقارير في هذا القسم</div>';
+        return;
       }
+      filtered.forEach(report => {
+        const status = reportStatus(report);
+        const card = document.createElement("article");
+        card.className = "rounded-2xl border bg-white p-5 shadow-md dark:bg-gray-800";
+        const title = document.createElement("h3");
+        title.className = "font-bold";
+        title.textContent = report.branchName || "فرع غير مسمى";
+        const meta = document.createElement("p");
+        meta.className = "mt-1 text-xs text-gray-500";
+        meta.textContent = "التاريخ: " + (report.date || "-") + " | الوقت: " + (report.time || "-") + " | الهاتف: " + (report.branchPhone || "-");
+        const badge = document.createElement("span");
+        badge.className = "mt-3 inline-block rounded-full bg-salma/10 px-3 py-1 text-xs font-bold text-salma";
+        badge.textContent = statusText[status] || status;
+        const actions = document.createElement("div");
+        actions.className = "mt-4 flex flex-wrap gap-2";
+        const view = document.createElement("button");
+        view.className = "rounded-lg bg-salma px-3 py-2 text-xs font-bold text-white";
+        view.textContent = "عرض التقرير";
+        view.onclick = () => viewReportDetails(report.id);
+        actions.appendChild(view);
+        if (isSelectionMode) {
+          const select = document.createElement("input");
+          select.type = "checkbox";
+          select.checked = selectedReportIds.has(report.id);
+          select.onchange = () => toggleSelectReport(report.id, select.checked);
+          actions.appendChild(select);
+        }
+        [["pending","قيد المراجعة","bg-orange-600"],["approved","اعتماد","bg-green-700"],["rejected","رفض","bg-red-700"]].forEach(([value,label,cls]) => {
+          const button = document.createElement("button");
+          button.className = cls + " rounded-lg px-3 py-2 text-xs font-bold text-white";
+          button.textContent = label;
+          button.onclick = () => setReportStatus(report.id, value);
+          actions.appendChild(button);
+        });
+        card.append(title, meta, badge);
+        if (report.rejectionReason) {
+          const reason = document.createElement("p");
+          reason.className = "mt-2 text-sm text-red-700";
+          reason.textContent = "سبب الرفض: " + report.rejectionReason;
+          card.appendChild(reason);
+        }
+        if (report.reviewedBy) {
+          const reviewer = document.createElement("p");
+          reviewer.className = "mt-2 text-xs text-gray-500";
+          reviewer.textContent = "آخر مراجعة: " + report.reviewedBy;
+          card.appendChild(reviewer);
+        }
+        card.appendChild(actions);
+        grid.appendChild(card);
+      });
     }
 
     function viewReportDetails(id) {
@@ -412,6 +493,145 @@
 
     // Init
     loadReports();
+  </script>
+</body>
+</html>    // Management authentication and branch controls
+    async function loginManagement() {
+      const email = document.getElementById("managementEmail").value.trim();
+      const password = document.getElementById("managementPassword").value;
+      const message = document.getElementById("loginMessage");
+      message.textContent = "";
+      try { await auth.signInWithEmailAndPassword(email, password); }
+      catch (error) { message.textContent = "تعذر تسجيل الدخول: " + error.message; }
+    }
+    async function logoutManagement() { await auth.signOut(); }
+
+    auth.onAuthStateChanged(async user => {
+      if (reportsUnsubscribe) { reportsUnsubscribe(); reportsUnsubscribe = null; }
+      currentUser = user;
+      if (!user) {
+        document.getElementById("appShell").classList.add("hidden");
+        document.getElementById("loginGate").classList.remove("hidden");
+        document.getElementById("logoutManagementBtn").classList.add("hidden");
+        return;
+      }
+      try {
+        const profile = await db.collection("managementUsers").doc(user.uid).get();
+        if (!profile.exists || profile.data().role !== "management" || profile.data().active !== true) {
+          await auth.signOut();
+          document.getElementById("loginMessage").textContent = "الحساب غير مصرح له كإدارة.";
+          return;
+        }
+        document.getElementById("loginGate").classList.add("hidden");
+        document.getElementById("appShell").classList.remove("hidden");
+        document.getElementById("logoutManagementBtn").classList.remove("hidden");
+        document.getElementById("managementIdentity").textContent = user.email || "إدارة";
+        document.getElementById("managementIdentity").classList.remove("hidden");
+        loadReports();
+        await loadBranches();
+        await loadAudit();
+      } catch (error) {
+        await auth.signOut();
+        document.getElementById("loginMessage").textContent = "تعذر التحقق من صلاحية الحساب: " + error.message;
+      }
+    });
+
+    async function callManagement(data) {
+      const invoke = functions.httpsCallable("management");
+      const result = await invoke(data);
+      return result.data;
+    }
+    function setNotice(id, text, ok=false) {
+      const el=document.getElementById(id); el.textContent=text;
+      el.className="mt-2 text-sm " + (ok ? "text-green-700" : "text-red-700");
+    }
+    async function createBranch() {
+      const values={
+        action:"create_branch",
+        branch_name:document.getElementById("branchName").value.trim(),
+        manager_name:document.getElementById("branchManager").value.trim(),
+        manager_phone:document.getElementById("branchPhone").value.trim(),
+        email:document.getElementById("branchEmail").value.trim(),
+        password:document.getElementById("branchPassword").value
+      };
+      try {
+        await callManagement(values);
+        ["branchName","branchManager","branchPhone","branchEmail","branchPassword"].forEach(id=>document.getElementById(id).value="");
+        setNotice("branchMessage","تم إنشاء الفرع وحساب الدخول.",true);
+        await loadBranches();
+      } catch(error) { setNotice("branchMessage","تعذر إنشاء الفرع: "+error.message); }
+    }
+    async function loadBranches() {
+      const list=await db.collection("branches").orderBy("created_at","desc").get();
+      branchesCache=list.docs.map(doc=>({id:doc.id,...doc.data()}));
+      const grid=document.getElementById("branchesGrid"); grid.innerHTML="";
+      const select=document.getElementById("pinBranchSelect");
+      select.innerHTML='<option value="">اختر الفرع</option>';
+      branchesCache.forEach(branch=>{
+        const option=document.createElement("option"); option.value=branch.id; option.textContent=branch.branch_name; select.appendChild(option);
+        const box=document.createElement("article"); box.className="rounded-xl border p-4";
+        const title=document.createElement("h3"); title.className="font-bold"; title.textContent=branch.branch_name||"فرع";
+        const info=document.createElement("p"); info.className="mt-1 text-xs text-gray-500"; info.textContent=(branch.manager_name||"-")+" | "+(branch.manager_phone||"-")+" | "+(branch.email||"-");
+        const status=document.createElement("p"); status.className="mt-1 text-sm"; status.textContent=branch.active===false?"متوقف":"نشط";
+        const row=document.createElement("div"); row.className="mt-3 flex flex-wrap gap-2";
+        [["تعديل","edit"],[branch.active===false?"تفعيل":"إيقاف","toggle"],["إعادة كلمة المرور","password"],["حذف","delete"]].forEach(([label,kind])=>{
+          const btn=document.createElement("button"); btn.className="rounded-lg border px-3 py-2 text-xs"; btn.textContent=label;
+          btn.onclick=()=>branchAction(branch,kind); row.appendChild(btn);
+        });
+        box.append(title,info,status,row); grid.appendChild(box);
+      });
+      updateFilterCounts();
+    }
+    async function branchAction(branch,kind) {
+      try {
+        if(kind==="edit") {
+          const name=prompt("اسم الفرع:",branch.branch_name||""); if(name===null)return;
+          const manager=prompt("اسم المدير:",branch.manager_name||""); if(manager===null)return;
+          const phone=prompt("هاتف الفرع:",branch.manager_phone||""); if(phone===null)return;
+          const email=prompt("بريد الدخول:",branch.email||""); if(email===null)return;
+          await callManagement({action:"update_branch",branch_id:branch.id,branch_name:name,manager_name:manager,manager_phone:phone,email});
+        } else if(kind==="toggle") {
+          const active=branch.active===false;
+          if(!confirm(active?"تفعيل الفرع؟":"إيقاف الفرع؟"))return;
+          await callManagement({action:"set_branch_active",branch_id:branch.id,active});
+        } else if(kind==="password") {
+          const password=prompt("كلمة المرور الجديدة (8 أحرف على الأقل):"); if(password===null)return;
+          await callManagement({action:"reset_login_password",branch_id:branch.id,password});
+          alert("تم تغيير كلمة المرور.");
+        } else if(kind==="delete") {
+          if(!confirm("حذف حساب الفرع؟ التقارير السابقة ستظل محفوظة."))return;
+          if(prompt('اكتب DELETE للتأكيد:')!=="DELETE")return;
+          await callManagement({action:"delete_branch",branch_id:branch.id,confirm_delete:true});
+        }
+        await loadBranches();
+      } catch(error) { alert("تعذر تنفيذ العملية: "+error.message); }
+    }
+    async function resetBranchPin() {
+      const branchId=document.getElementById("pinBranchSelect").value;
+      const type=document.getElementById("pinResetType").value;
+      if(!branchId)return setNotice("pinResetMessage","اختر الفرع.");
+      if(!confirm("إعادة الرقم إلى القيمة الافتراضية؟"))return;
+      try { await callManagement({action:"reset_pin",branch_id:branchId,type}); setNotice("pinResetMessage","تمت إعادة الرقم الافتراضي.",true); await loadAudit(); }
+      catch(error) { setNotice("pinResetMessage","تعذر إعادة الرقم: "+error.message); }
+    }
+    async function loadAudit() {
+      const container=document.getElementById("auditList");
+      try {
+        const snap=await db.collection("branch_security_audit").orderBy("created_at","desc").limit(100).get();
+        container.innerHTML="";
+        if(snap.empty){container.textContent="لا توجد تغييرات أمان مسجلة.";return;}
+        snap.forEach(doc=>{
+          const entry=doc.data(); const branch=branchesCache.find(x=>x.id===entry.branch_id);
+          const box=document.createElement("article"); box.className="rounded-lg border p-3";
+          const title=document.createElement("strong"); title.textContent=branch?.branch_name||"فرع محذوف";
+          const detail=document.createElement("p"); detail.textContent=(entry.action==="changed"?"تغيير الرقم من الفرع":"إعادة الرقم الافتراضي من الإدارة")+" | "+({recipient:"PIN المستلم",disburser:"PIN المسلم",settings:"PIN الإعدادات"}[entry.password_type]||entry.password_type);
+          const date=document.createElement("small"); date.textContent=entry.created_at?.toDate?.().toLocaleString("ar-EG")||"";
+          box.append(title,detail,date); container.appendChild(box);
+        });
+      } catch(error) { container.textContent="تعذر تحميل السجل: "+error.message; }
+    }
+
+    // Init is handled after management authentication.
   </script>
 </body>
 </html>
