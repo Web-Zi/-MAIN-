@@ -1,0 +1,45 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function management() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/managementUsers/$(request.auth.uid))
+        && get(/databases/$(database)/documents/managementUsers/$(request.auth.uid)).data.role == 'management'
+        && get(/databases/$(database)/documents/managementUsers/$(request.auth.uid)).data.active == true;
+    }
+
+    match /managementUsers/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    match /branches/{branchId} {
+      allow read: if management() || (signedIn() && request.auth.uid == branchId);
+      allow write: if false;
+    }
+
+    match /reports/{reportId} {
+      allow read: if management();
+      allow create: if signedIn()
+        && request.resource.data.branchId == request.auth.uid
+        && exists(/databases/$(database)/documents/branches/$(request.auth.uid))
+        && get(/databases/$(database)/documents/branches/$(request.auth.uid)).data.active == true
+        && request.resource.data.branchName == get(/databases/$(database)/documents/branches/$(request.auth.uid)).data.branch_name
+        && request.resource.data.branchPhone == get(/databases/$(database)/documents/branches/$(request.auth.uid)).data.manager_phone;
+      allow update, delete: if management();
+    }
+
+    match /branchPinSecrets/{branchId} {
+      allow read, write: if false;
+    }
+
+    match /branch_security_audit/{entryId} {
+      allow read: if management();
+      allow write: if false;
+    }
+  }
+}
